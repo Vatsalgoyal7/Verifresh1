@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VeriFreshy - Fresh Product Verification System</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Ethers.js for Web3 -->
+    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+    
+    <!-- QR Code Scanner -->
+    <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    
+    <!-- QR Code Generator -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+    
+    <!-- React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel Standalone for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e8f5e9 100%);
+        }
+        
+        .glass {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes pulse-green {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            50% { box-shadow: 0 0 0 15px rgba(34, 197, 94, 0); }
+        }
+        
+        .float-animation {
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.8s ease-out forwards;
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #22c55e 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, #22c55e 0%, #3b82f6 100%);
+            border-radius: 5px;
+        }
+        
+        .journey-line {
+            position: relative;
+            height: 4px;
+            background: linear-gradient(90deg, #22c55e 0%, #3b82f6 100%);
+            overflow: hidden;
+        }
+        
+        .journey-line::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.5);
+            animation: journey-flow 2s linear infinite;
+        }
+        
+        @keyframes journey-flow {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+        
+        .blockchain-node {
+            position: relative;
+            animation: pulse-green 2s infinite;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(34, 197, 94, 0.3);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(59, 130, 246, 0.3);
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #22c55e;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Smart Contract Configuration
+        const CONTRACT_ADDRESS = "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb";
+        const CONTRACT_ABI = [
+            "function registerProduct(string memory _productId, string memory _name, string memory _origin, string memory _category, uint256 _carbonScore, string memory _ipfsHash) public returns (uint256)",
+            "function addSupplyChainStep(uint256 _productIndex, string memory _step, string memory _location, string memory _certification) public",
+            "function getProduct(uint256 _productIndex) public view returns (string memory, string memory, string memory, string memory, uint256, string memory, uint256, address)",
+            "function getSupplyChainSteps(uint256 _productIndex) public view returns (tuple(string step, string location, string certification, uint256 timestamp, address verifier)[])",
+            "function getProductCount() public view returns (uint256)",
+            "function getProductByQRCode(string memory _productId) public view returns (uint256)"
+        ];
+
+        // Demo Products - Indian Context
+        const demoProducts = {
+            'VFRSH-001': {
+                productId: 'VFRSH-001',
+                name: 'Organic Basmati Rice',
+                origin: 'Punjab, India',
+                category: 'Food & Grains',
+                carbonScore: 35,
+                certifications: ['Organic India', 'FSSAI Approved', 'Fair Trade'],
+                supplyChain: [
+                    { step: 'Harvested', location: 'Amritsar, Punjab', date: '2024-01-15', verifier: '0x1234...5678' },
+                    { step: 'Processed', location: 'Ludhiana, Punjab', date: '2024-01-20', verifier: '0x2345...6789' },
+                    { step: 'Quality Tested', location: 'Delhi NCR', date: '2024-01-25', verifier: '0x3456...7890' },
+                    { step: 'Packaged', location: 'Ghaziabad, UP', date: '2024-02-01', verifier: '0x4567...8901' },
+                    { step: 'Delivered', location: 'IMS Engineering College, Ghaziabad', date: '2024-02-05', verifier: '0x5678...9012' }
+                ]
+            },
+            'VFRSH-002': {
+                productId: 'VFRSH-002',
+                name: 'Ayurvedic Health Supplement',
+                origin: 'Kerala, India',
+                category: 'Healthcare',
+                carbonScore: 25,
+                certifications: ['Ayush Approved', 'ISO 9001', 'GMP Certified'],
+                supplyChain: [
+                    { step: 'Herb Cultivation', location: 'Wayanad, Kerala', date: '2024-01-10', verifier: '0x6789...0123' },
+                    { step: 'Processing', location: 'Kochi, Kerala', date: '2024-01-18', verifier: '0x7890...1234' },
+                    { step: 'Lab Testing', location: 'Mumbai, Maharashtra', date: '2024-01-25', verifier: '0x8901...2345' },
+                    { step: 'Packaging', location: 'Pune, Maharashtra', date: '2024-02-01', verifier: '0x9012...3456' },
+                    { step: 'Distribution', location: 'Ghaziabad, UP', date: '2024-02-08', verifier: '0x0123...4567' }
+                ]
+            },
+            'VFRSH-003': {
+                productId: 'VFRSH-003',
+                name: 'Handloom Cotton Saree',
+                origin: 'Varanasi, India',
+                category: 'Textiles',
+                carbonScore: 40,
+                certifications: ['Handloom Mark', 'GI Tagged', 'Eco-Friendly'],
+                supplyChain: [
+                    { step: 'Cotton Sourcing', location: 'Gujarat', date: '2024-01-05', verifier: '0x1111...2222' },
+                    { step: 'Weaving', location: 'Varanasi, UP', date: '2024-01-20', verifier: '0x2222...3333' },
+                    { step: 'Quality Check', location: 'Varanasi, UP', date: '2024-02-01', verifier: '0x3333...4444' },
+                    { step: 'Retail Ready', location: 'Delhi', date: '2024-02-10', verifier: '0x4444...5555' },
+                    { step: 'Delivered', location: 'Ghaziabad, UP', date: '2024-02-15', verifier: '0x5555...6666' }
+                ]
+            }
+        };
+
+        // Main App Component
+        function App() {
+            const [currentPage, setCurrentPage] = useState('home');
+            const [walletConnected, setWalletConnected] = useState(false);
+            const [walletAddress, setWalletAddress] = useState('');
+            const [provider, setProvider] = useState(null);
+            const [contract, setContract] = useState(null);
+
+            useEffect(() => {
+                checkWalletConnection();
+            }, []);
+
+            const checkWalletConnection = async () => {
+                if (typeof window.ethereum !== 'undefined') {
+                    try {
+                        const accounts = await window.ethereum.request({ method: 'eth_accounts' });
+                        if (accounts.length > 0) {
+                            await connectWallet();
+                        }
+                    } catch (error) {
+                        console.error('Error checking wallet connection:', error);
+                    }
+                }
+            };
+
+            const connectWallet = async () => {
+                if (typeof window.ethereum !== 'undefined') {
+                    try {
+                        await window.ethereum.request({ method: 'eth_requestAccounts' });
+                        const web3Provider = new ethers.providers.Web3Provider(window.ethereum);
+                        const signer = web3Provider.getSigner();
+                        const address = await signer.getAddress();
+                        
+                        const contractInstance = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+                        
+                        setProvider(web3Provider);
+                        setContract(contractInstance);
+                        setWalletAddress(address);
+                        setWalletConnected(true);
+                        
+                        return { provider: web3Provider, contract: contractInstance, address };
+                    } catch (error) {
+                        console.error('Error connecting wallet:', error);
+                        alert('Failed to connect wallet. Please try again.');
+                    }
+                } else {
+                    alert('Please install MetaMask to use this feature!');
+                }
+            };
+
+            const disconnectWallet = () => {
+                setWalletConnected(false);
+                setWalletAddress('');
+                setProvider(null);
+                setContract(null);
+            };
+
+            return (
+                <div className="min-h-screen">
+                    <Navigation 
+                        currentPage={currentPage} 
+                        setCurrentPage={setCurrentPage}
+                        walletConnected={walletConnected}
+                        walletAddress={walletAddress}
+                        connectWallet={connectWallet}
+                        disconnectWallet={disconnectWallet}
+                    />
+                    
+                    {currentPage === 'home' && <HomePage setCurrentPage={setCurrentPage} />}
+                    {currentPage === 'scan' && <ScanPage contract={contract} connectWallet={connectWallet} walletConnected={walletConnected} />}
+                    {currentPage === 'dashboard' && <Dashboard contract={contract} connectWallet={connectWallet} walletConnected={walletConnected} />}
+                    {currentPage === 'contact' && <ContactPage />}
+                    
+                    <Footer setCurrentPage={setCurrentPage} />
+                </div>
+            );
+        }
+
+        // Navigation Component
+        function Navigation({ currentPage, setCurrentPage, walletConnected, walletAddress, connectWallet, disconnectWallet }) {
+            const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+            const [scrolled, setScrolled] = useState(false);
+
+            useEffect(() => {
+                const handleScroll = () => {
+                    setScrolled(window.scrollY > 50);
+                };
+                window.addEventListener('scroll', handleScroll);
+                return () => window.removeEventListener('scroll', handleScroll);
+            }, []);
+
+            const navItems = [
+                { name: 'Home', page: 'home', icon: 'fa-home' },
+                { name: 'Verify Product', page: 'scan', icon: 'fa-qrcode' },
+                { name: 'Dashboard', page: 'dashboard', icon: 'fa-chart-line' },
+                { name: 'Contact', page: 'contact', icon: 'fa-envelope' }
+            ];
+
+            return (
+                <nav className={`fixed top-0 w-full z-50 transition-all duration-300 ${scrolled ? 'glass shadow-lg' : 'bg-transparent'}`}>
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div className="flex justify-between items-center h-20">
+                            <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setCurrentPage('home')}>
+                                <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-blue-500 rounded-lg flex items-center justify-center shadow-lg">
+                                    <i className="fas fa-leaf text-white text-2xl"></i>
+                                </div>
+                                <div>
+                                    <h1 className="text-2xl font-bold gradient-text">VeriFreshy</h1>
+                                    <p className="text-xs text-gray-600">Fresh & Verified</p>
+                                </div>
+                            </div>
+
+                            <div className="hidden md:flex items-center space-x-1">
+                                {navItems.map(item => (
+                                    <button
+                                        key={item.page}
+                                        onClick={() => setCurrentPage(item.page)}
+                                        className={`px-4 py-2 rounded-lg transition-all duration-300 ${
+                                            currentPage === item.page
+                                                ? 'bg-gradient-to-r from-green-500 to-blue-500 text-white shadow-lg'
+                                                : 'text-gray-700 hover:bg-white hover:bg-opacity-50'
+                                        }`}
+                                    >
+                                        <i className={`fas ${item.icon} mr-2`}></i>
+                                        {item.name}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="hidden md:block">
+                                {walletConnected ? (
+                                    <div className="flex items-center space-x-3">
+                                        <div className="glass px-4 py-2 rounded-lg">
+                                            <i className="fas fa-wallet text-green-500 mr-2"></i>
+                                            <span className="text-sm font-medium">
+                                                {walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}
+                                            </span>
+                                        </div>
+                                        <button
+                                            onClick={disconnectWallet}
+                                            className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-all"
+                                        >
+                                            <i className="fas fa-sign-out-alt"></i>
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <button
+                                        onClick={connectWallet}
+                                        className="btn-primary text-white px-6 py-3 rounded-lg font-semibold shadow-lg"
+                                    >
+                                        <i className="fas fa-wallet mr-2"></i>
+                                        Connect Wallet
+                                    </button>
+                                )}
+                            </div>
+
+                            <button
+                                className="md:hidden text-gray-700 text-2xl"
+                                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                            >
+                                <i className={`fas ${mobileMenuOpen ? 'fa-times' : 'fa-bars'}`}></i>
+                            </button>
+                        </div>
+
+                        {mobileMenuOpen && (
+                            <div className="md:hidden glass rounded-lg p-4 mb-4">
+                                {navItems.map(item => (
+                                    <button
+                                        key={item.page}
+                                        onClick={() => {
+                                            setCurrentPage(item.page);
+                                            setMobileMenuOpen(false);
+                                        }}
+                                        className={`w-full text-left px-4 py-3 rounded-lg mb-2 transition-all ${
+                                            currentPage === item.page
+                                                ? 'bg-gradient-to-r from-green-500 to-blue-500 text-white'
+                                                : 'text-gray-700 hover:bg-white hover:bg-opacity-50'
+                                        }`}
+                                    >
+                                        <i className={`fas ${item.icon} mr-3`}></i>
+                                        {item.name}
+                                    </button>
+                                ))}
+                                <div className="mt-4 pt-4 border-t border-gray-300">
+                                    {walletConnected ? (
+                                        <div>
+                                            <div className="text-sm text-gray-600 mb-2">Connected Wallet:</div>
+                                            <div className="text-xs font-mono bg-white bg-opacity-50 p-2 rounded">
+                                                {walletAddress}
+                                            </div>
+                                            <button
+                                                onClick={disconnectWallet}
+                                                className="w-full mt-3 px-4 py-2 bg-red-500 text-white rounded-lg"
+                                            >
+                                                Disconnect
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <button
+                                            onClick={connectWallet}
+                                            className="w-full btn-primary text-white px-4 py-3 rounded-lg"
+                                        >
+                                            <i className="fas fa-wallet mr-2"></i>
+                                            Connect Wallet
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </nav>
+            );
+        }
+
+        // HomePage Component
+        function HomePage({ setCurrentPage }) {
+            return (
+                <div className="pt-20">
+                    <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
+                        <div className="absolute inset-0 overflow-hidden">
+                            <div className="absolute top-20 left-10 w-72 h-72 bg-green-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-pulse"></div>
+                            <div className="absolute top-40 right-10 w-72 h-72 bg-blue-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-pulse"></div>
+                            <div className="absolute bottom-20 left-1/2 w-72 h-72 bg-purple-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-pulse"></div>
+                        </div>
+
+                        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+                            <div className="fade-in">
+                                <h1 className="text-5xl md:text-7xl font-bold mb-6 leading-tight">
+                                    Verify the <span className="gradient-text">Freshness</span><br />
+                                    of Every Product
+                                </h1>
+                                <p className="text-xl md:text-2xl text-gray-700 mb-8 max-w-3xl mx-auto">
+                                    VeriFreshy uses blockchain technology to ensure authenticity and freshness of products from farm to your table
+                                </p>
+                                
+                                <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-12">
+                                    <button
+                                        onClick={() => setCurrentPage('scan')}
+                                        className="btn-primary text-white px-8 py-4 rounded-lg text-lg font-semibold shadow-xl"
+                                    >
+                                        <i className="fas fa-qrcode mr-2"></i>
+                                        Verify Product
+                                    </button>
+                                    <button
+                                        onClick={() => setCurrentPage('dashboard')}
+                                        className="btn-secondary text-white px-8 py-4 rounded-lg text-lg font-semibold shadow-xl"
+                                    >
+                                        <i className="fas fa-rocket mr-2"></i>
+                                        Register Product
+                                    </button>
+                                </div>
+
+                                <div className="flex flex-wrap justify-center gap-6 items-center text-gray-600">
+                                    <div className="flex items-center">
+                                        <i className="fas fa-shield-alt text-green-500 text-2xl mr-2"></i>
+                                        <span className="font-semibold">Blockchain Verified</span>
+                                    </div>
+                                    <div className="flex items-center">
+                                        <i className="fas fa-leaf text-green-500 text-2xl mr-2"></i>
+                                        <span className="font-semibold">Fresh & Organic</span>
+                                    </div>
+                                    <div className="flex items-center">
+                                        <i className="fas fa-check-circle text-blue-500 text-2xl mr-2"></i>
+                                        <span className="font-semibold">100% Transparent</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="absolute bottom-10 left-1/2 transform -translate-x-1/2">
+                            <div className="animate-bounce">
+                                <i className="fas fa-chevron-down text-gray-400 text-3xl"></i>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section className="py-20 px-4 sm:px-6 lg:px-8 bg-white bg-opacity-50">
+                        <div className="max-w-7xl mx-auto">
+                            <div className="text-center mb-16">
+                                <h2 className="text-4xl md:text-5xl font-bold mb-4">
+                                    Why Choose <span className="gradient-text">VeriFreshy</span>
+                                </h2>
+                                <p className="text-xl text-gray-600">Ensuring freshness and authenticity at every step</p>
+                            </div>
+
+                            <div className="grid md:grid-cols-3 gap-8">
+                                <div className="glass rounded-2xl p-8 card-hover text-center">
+                                    <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
+                                        <i className="fas fa-seedling text-white text-3xl"></i>
+                                    </div>
+                                    <h3 className="text-xl font-bold mb-3">Farm to Table</h3>
+                                    <p className="text-gray-600">Track your product's complete journey from origin to delivery</p>
+                                </div>
+
+                                <div className="glass rounded-2xl p-8 card-hover text-center">
+                                    <div className="w-20 h-20 bg-blue-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
+                                        <i className="fas fa-certificate text-white text-3xl"></i>
+                                    </div>
+                                    <h3 className="text-xl font-bold mb-3">Certified Quality</h3>
+                                    <p className="text-gray-600">All products verified with FSSAI and quality certifications</p>
+                                </div>
+
+                                <div className="glass rounded-2xl p-8 card-hover text-center">
+                                    <div className="w-20 h-20 bg-purple-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
+                                        <i className="fas fa-mobile-alt text-white text-3xl"></i>
+                                    </div>
+                                    <h3 className="text-xl font-bold mb-3">Easy Verification</h3>
+                                    <p className="text-gray-600">Simply scan QR code to verify authenticity instantly</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section className="py-20 px-4 sm:px-6 lg:px-8">
+                        <div className="max-w-4xl mx-auto glass rounded-3xl p-12 text-center">
+                            <h2 className="text-4xl md:text-5xl font-bold mb-6">
+                                Ready to Ensure <span className="gradient-text">Freshness</span>?
+                            </h2>
+                            <p className="text-xl text-gray-600 mb-8">
+                                Join thousands of customers who trust VeriFreshy for genuine products
+                            </p>
+                            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                                <button
+                                    onClick={() => setCurrentPage('scan')}
+                                    className="btn-primary text-white px-8 py-4 rounded-lg text-lg font-semibold shadow-xl"
+                                >
+                                    <i className="fas fa-qrcode mr-2"></i>
+                                    Verify Now
+                                </button>
+                                <button
+                                    onClick={() => setCurrentPage('contact')}
+                                    className="btn-secondary text-white px-8 py-4 rounded-lg text-lg font-semibold shadow-xl"
+                                >
+                                    <i className="fas fa-envelope mr-2"></i>
+                                    Contact Us
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            );
+        }
+
+        // ScanPage Component  
+        function ScanPage({ contract, connectWallet, walletConnected }) {
+            const [scanMode, setScanMode] = useState('manual');
+            const [productData, setProductData] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+            const [manualInput, setManualInput] = useState('');
+
+            const fetchProductData = async (productId) => {
+                setLoading(true);
+                setError('');
+                setProductData(null);
+
+                try {
+                    if (demoProducts[productId]) {
+                        setTimeout(() => {
+                            setProductData(demoProducts[productId]);
+                            setLoading(false);
+                        }, 1000);
+                        return;
+                    }
+
+                    if (contract) {
+                        try {
+                            const productIndex = await contract.getProductByQRCode(productId);
+                            const product = await contract.getProduct(productIndex);
+                            const supplyChain = await contract.getSupplyChainSteps(productIndex);
+                            
+                            const productData = {
+                                productId: product[0],
+                                name: product[1],
+                                origin: product[2],
+                                category: product[3],
+                                carbonScore: product[4].toNumber(),
+                                supplyChain: supplyChain.map(step => ({
+                                    step: step.step,
+                                    location: step.location,
+                                    certification: step.certification,
+                                    date: new Date(step.timestamp.toNumber() * 1000).toLocaleDateString(),
+                                    verifier: step.verifier
+                                }))
+                            };
+                            
+                            setProductData(productData);
+                        } catch (contractError) {
+                            setError('Product not found on blockchain. Try demo products: VFRSH-001, VFRSH-002, VFRSH-003');
+                        }
+                    } else {
+                        setError('Product not found. Try demo products: VFRSH-001, VFRSH-002, VFRSH-003');
+                    }
+                } catch (err) {
+                    setError('Failed to fetch product data: ' + err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const handleManualSubmit = (e) => {
+                e.preventDefault();
+                if (manualInput.trim()) {
+                    fetchProductData(manualInput.trim());
+                }
+            };
+
+            return (
+                <div className="pt-32 pb-20 px-4 sm:px-6 lg:px-8 min-h-screen">
+                    <div className="max-w-6xl mx-auto">
+                        <div className="text-center mb-12">
+                            <h1 className="text-4xl md:text-5xl font-bold mb-4">
+                                Verify <span className="gradient-text">Product</span>
+                            </h1>
+                            <p className="text-xl text-gray-600">
+                                Enter product ID to verify authenticity and freshness
+                            </p>
+                        </div>
+
+                        <div className="glass rounded-2xl p-6 mb-8">
+                            <h3 className="font-bold text-lg mb-3 flex items-center">
+                                <i className="fas fa-info-circle text-blue-500 mr-2"></i>
+                                Demo Products Available
+                            </h3>
+                            <div className="grid md:grid-cols-3 gap-4 text-sm">
+                                <div className="bg-white bg-opacity-50 p-3 rounded-lg">
+                                    <div className="font-mono font-bold text-green-600">VFRSH-001</div>
+                                    <div className="text-gray-600">Organic Basmati Rice</div>
+                                </div>
+                                <div className="bg-white bg-opacity-50 p-3 rounded-lg">
+                                    <div className="font-mono font-bold text-blue-600">VFRSH-002</div>
+                                    <div className="text-gray-600">Ayurvedic Supplement</div>
+                                </div>
+                                <div className="bg-white bg-opacity-50 p-3 rounded-lg">
+                                    <div className="font-mono font-bold text-purple-600">VFRSH-003</div>
+                                    <div className="text-gray-600">Handloom Saree</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="glass rounded-2xl p-8 mb-8">
+                            <form onSubmit={handleManualSubmit} className="max-w-md mx-auto">
+                                <div className="mb-4">
+                                    <label className="block text-gray-700 font-semibold mb-2">
+                                        Enter Product ID
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={manualInput}
+                                        onChange={(e) => setManualInput(e.target.value)}
+                                        placeholder="e.g., VFRSH-001"
+                                        className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 focus:outline-none"
+                                    />
+                                </div>
+                                <button
+                                    type="submit"
+                                    className="btn-primary text-white px-8 py-4 rounded-lg w-full"
+                                >
+                                    <i className="fas fa-search mr-2"></i>
+                                    Verify Product
+                                </button>
+                            </form>
+                        </div>
+
+                        {loading && (
+                            <div className="text-center py-12">
+                                <div className="spinner mx-auto mb-4"></div>
+                                <p className="text-gray-600">Fetching product data...</p>
+                            </div>
+                        )}
+
+                        {error && (
+                            <div className="glass rounded-2xl p-6 border-2 border-red-300 mb-8">
+                                <div className="flex items-center text-red-600">
+                                    <i className="fas fa-exclamation-triangle text-2xl mr-3"></i>
+                                    <p>{error}</p>
+                                </div>
+                            </div>
+                        )}
+
+                        {productData && <ProductDataDisplay productData={productData} />}
+                    </div>
+                </div>
+            );
+        }
+
+        // ProductDataDisplay Component
+        function ProductDataDisplay({ productData }) {
+            const getCarbonColor = (score) => {
+                if (score < 30) return 'text-green-500';
+                if (score < 60) return 'text-yellow-500';
+                return 'text-red-500';
+            };
+
+            const getCarbonLabel = (score) => {
+                if (score < 30) return 'Excellent';
+                if (score < 60) return 'Good';
+                return 'Moderate';
+            };
+
+            return (
+                <div className="fade-in">
+                    <div className="glass rounded-2xl p-8 mb-8">
+                        <div className="flex items-start justify-between mb-6">
+                            <div>
+                                <div className="inline-block bg-green-500 text-white px-4 py-1 rounded-full text-sm font-semibold mb-3">
+                                    <i className="fas fa-check-circle mr-2"></i>
+                                    Verified Authentic
+                                </div>
+                                <h2 className="text-3xl font-bold mb-2">{productData.name}</h2>
+                                <p className="text-gray-600">
+                                    <i className="fas fa-map-marker-alt mr-2"></i>
+                                    {productData.origin}
+                                </p>
+                            </div>
+                            <div className="text-right">
+                                <div className="text-sm text-gray-600 mb-1">Product ID</div>
+                                <div className="font-mono font-bold text-lg">{productData.productId}</div>
+                            </div>
+                        </div>
+
+                        <div className="grid md:grid-cols-3 gap-6">
+                            <div className="bg-white bg-opacity-50 p-4 rounded-lg">
+                                <div className="text-sm text-gray-600 mb-1">Category</div>
+                                <div className="font-semibold">{productData.category}</div>
+                            </div>
+                            <div className="bg-white bg-opacity-50 p-4 rounded-lg">
+                                <div className="text-sm text-gray-600 mb-1">Freshness Score</div>
+                                <div className={`font-bold text-2xl ${getCarbonColor(productData.carbonScore)}`}>
+                                    {productData.carbonScore} / 100
+                                    <span className="text-sm ml-2">({getCarbonLabel(productData.carbonScore)})</span>
+                                </div>
+                            </div>
+                            <div className="bg-white bg-opacity-50 p-4 rounded-lg">
+                                <div className="text-sm text-gray-600 mb-1">Supply Chain Steps</div>
+                                <div className="font-bold text-2xl text-blue-500">
+                                    {productData.supplyChain.length}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {productData.certifications && (
+                        <div className="glass rounded-2xl p-8 mb-8">
+                            <h3 className="text-2xl font-bold mb-4">
+                                <i className="fas fa-certificate text-blue-500 mr-2"></i>
+                                Certifications & Quality Marks
+                            </h3>
+                            <div className="flex flex-wrap gap-3">
+                                {productData.certifications.map((cert, index) => (
+                                    <div key={index} className="bg-blue-500 text-white px-4 py-2 rounded-lg font-semibold">
+                                        <i className="fas fa-badge-check mr-2"></i>
+                                        {cert}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="glass rounded-2xl p-8">
+                        <h3 className="text-2xl font-bold mb-6">
+                            <i className="fas fa-route text-green-500 mr-2"></i>
+                            Product Journey
+                        </h3>
+                        
+                        <div className="relative">
+                            {productData.supplyChain.map((step, index) => (
+                                <div key={index} className="flex mb-8 last:mb-0">
+                                    <div className="flex flex-col items-center mr-6">
+                                        <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-blue-500 rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                                            {index + 1}
+                                        </div>
+                                        {index < productData.supplyChain.length - 1 && (
+                                            <div className="w-1 h-full bg-gradient-to-b from-green-500 to-blue-500 mt-2"></div>
+                                        )}
+                                    </div>
+
+                                    <div className="flex-1 bg-white bg-opacity-50 rounded-lg p-6 mb-4">
+                                        <h4 className="text-xl font-bold mb-2">{step.step}</h4>
+                                        <div className="grid md:grid-cols-3 gap-4 text-sm">
+                                            <div>
+                                                <div className="text-gray-600 mb-1">
+                                                    <i className="fas fa-map-marker-alt mr-2"></i>
+                                                    Location
+                                                </div>
+                                                <div className="font-semibold">{step.location}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-gray-600 mb-1">
+                                                    <i className="fas fa-calendar mr-2"></i>
+                                                    Date
+                                                </div>
+                                                <div className="font-semibold">{step.date}</div>
+                                            </div>
+                                            <div>
+                                                <div className="text-gray-600 mb-1">
+                                                    <i className="fas fa-user-check mr-2"></i>
+                                                    Verified By
+                                                </div>
+                                                <div className="font-mono text-xs">{step.verifier}</div>
+                                            </div>
+                                        </div>
+                                        {step.certification && (
+                                            <div className="mt-3 inline-block bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm">
+                                                <i className="fas fa-certificate mr-1"></i>
+                                                {step.certification}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Dashboard Component
+        function Dashboard({ contract, connectWallet, walletConnected }) {
+            const [productFormData, setProductFormData] = useState({
+                productId: '',
+                name: '',
+                origin: 'Ghaziabad, Uttar Pradesh',
+                category: 'Food & Grains',
+                carbonScore: 50
+            });
+            const [loading, setLoading] = useState(false);
+            const [success, setSuccess] = useState('');
+            const [error, setError] = useState('');
+            const [qrCodeData, setQrCodeData] = useState('');
+
+            const categories = ['Food & Grains', 'Healthcare', 'Textiles', 'Dairy Products', 'Vegetables & Fruits', 'Spices'];
+
+            const handleProductSubmit = async (e) => {
+                e.preventDefault();
+                
+                if (!walletConnected) {
+                    alert('Please connect your wallet first!');
+                    await connectWallet();
+                    return;
+                }
+
+                setLoading(true);
+                setError('');
+                setSuccess('');
+
+                try {
+                    const ipfsHash = 'Qm' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+                    
+                    const tx = await contract.registerProduct(
+                        productFormData.productId,
+                        productFormData.name,
+                        productFormData.origin,
+                        productFormData.category,
+                        productFormData.carbonScore,
+                        ipfsHash
+                    );
+                    
+                    await tx.wait();
+                    
+                    setSuccess('Product registered successfully on blockchain!');
+                    generateQRCode(productFormData.productId);
+                    
+                    setProductFormData({
+                        productId: '',
+                        name: '',
+                        origin: 'Ghaziabad, Uttar Pradesh',
+                        category: 'Food & Grains',
+                        carbonScore: 50
+                    });
+                    
+                } catch (err) {
+                    setError('Failed to register product: ' + (err.message || 'Unknown error'));
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const generateQRCode = (productId) => {
+                const qrContainer = document.getElementById('qr-code-container');
+                if (qrContainer) {
+                    qrContainer.innerHTML = '';
+                    QRCode.toCanvas(qrContainer, productId, {
+                        width: 300,
+                        margin: 2,
+                        color: {
+                            dark: '#22c55e',
+                            light: '#ffffff'
+                        }
+                    }, (error) => {
+                        if (error) console.error('QR Code generation error:', error);
+                        else setQrCodeData(productId);
+                    });
+                }
+            };
+
+            const downloadQRCode = () => {
+                const canvas = document.querySelector('#qr-code-container canvas');
+                if (canvas) {
+                    const url = canvas.toDataURL('image/png');
+                    const link = document.createElement('a');
+                    link.download = `${qrCodeData}-qrcode.png`;
+                    link.href = url;
+                    link.click();
+                }
+            };
+
+            if (!walletConnected) {
+                return (
+                    <div className="pt-32 pb-20 px-4 sm:px-6 lg:px-8 min-h-screen">
+                        <div className="max-w-4xl mx-auto text-center">
+                            <div className="glass rounded-3xl p-12">
+                                <i className="fas fa-wallet text-6xl text-gray-400 mb-6"></i>
+                                <h2 className="text-3xl font-bold mb-4">Connect Your Wallet</h2>
+                                <p className="text-gray-600 mb-8">
+                                    Please connect your MetaMask wallet to register products on the blockchain.
+                                </p>
+                                <button
+                                    onClick={connectWallet}
+                                    className="btn-primary text-white px-8 py-4 rounded-lg text-lg font-semibold shadow-xl"
+                                >
+                                    <i className="fas fa-wallet mr-2"></i>
+                                    Connect Wallet
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="pt-32 pb-20 px-4 sm:px-6 lg:px-8 min-h-screen">
+                    <div className="max-w-4xl mx-auto">
+                        <div className="text-center mb-12">
+                            <h1 className="text-4xl md:text-5xl font-bold mb-4">
+                                Product <span className="gradient-text">Registration</span>
+                            </h1>
+                            <p className="text-xl text-gray-600">
+                                Register your products on blockchain for verification
+                            </p>
+                        </div>
+
+                        {success && (
+                            <div className="glass rounded-2xl p-6 border-2 border-green-300 mb-8">
+                                <div className="flex items-center text-green-600">
+                                    <i className="fas fa-check-circle text-2xl mr-3"></i>
+                                    <p>{success}</p>
+                                </div>
+                            </div>
+                        )}
+
+                        {error && (
+                            <div className="glass rounded-2xl p-6 border-2 border-red-300 mb-8">
+                                <div className="flex items-center text-red-600">
+                                    <i className="fas fa-exclamation-triangle text-2xl mr-3"></i>
+                                    <p>{error}</p>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="glass rounded-2xl p-8">
+                            <h2 className="text-2xl font-bold mb-6">Register New Product</h2>
+                            <form onSubmit={handleProductSubmit}>
+                                <div className="grid md:grid-cols-2 gap-6 mb-6">
+                                    <div>
+                                        <label className="block text-gray-700 font-semibold mb-2">
+                                            Product ID *
+                                        </label>
+                                        <input
+                                            type="text"
+                                            required
+                                            value={productFormData.productId}
+                                            onChange={(e) => setProductFormData({...productFormData, productId: e.target.value})}
+                                            placeholder="e.g., VFRSH-001"
+                                            className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 focus:outline-none"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-gray-700 font-semibold mb-2">
+                                            Product Name *
+                                        </label>
+                                        <input
+                                            type="text"
+                                            required
+                                            value={productFormData.name}
+                                            onChange={(e) => setProductFormData({...productFormData, name: e.target.value})}
+                                            placeholder="e.g., Organic Basmati Rice"
+                                            className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 focus:outline-none"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-gray-700 font-semibold mb-2">
+                                            Origin *
+                                        </label>
+                                        <input
+                                            type="text"
+                                            required
+                                            value={productFormData.origin}
+                                            onChange={(e) => setProductFormData({...productFormData, origin: e.target.value})}
+                                            placeholder="City, State"
+                                            className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 focus:outline-none"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-gray-700 font-semibold mb-2">
+                                            Category *
+                                        </label>
+                                        <select
+                                            value={productFormData.category}
+                                            onChange={(e) => setProductFormData({...productFormData, category: e.target.value})}
+                                            className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 focus:outline-none"
+                                        >
+                                            {categories.map(cat => (
+                                                <option key={cat} value={cat}>{cat}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="mb-6">
+                                    <label className="block text-gray-700 font-semibold mb-2">
+                                        Freshness Score: {productFormData.carbonScore} / 100
+                                    </label>
+                                    <input
+                                        type="range"
+                                        min="0"
+                                        max="100"
+                                        value={productFormData.carbonScore}
+                                        onChange={(e) => setProductFormData({...productFormData, carbonScore: parseInt(e.target.value)})}
+                                        className="w-full"
+                                    />
+                                    <div className="flex justify-between text-sm text-gray-600 mt-1">
+                                        <span>Low Freshness</span>
+                                        <span>High Freshness</span>
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="submit"
+                                    disabled={loading}
+                                    className="btn-primary text-white px-8 py-4 rounded-lg w-full font-semibold shadow-xl disabled:opacity-50"
+                                >
+                                    {loading ? (
+                                        <>
+                                            <span className="spinner inline-block mr-2" style={{width: '20px', height: '20px'}}></span>
+                                            Registering...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <i className="fas fa-plus-circle mr-2"></i>
+                                            Register on Blockchain
+                                        </>
+                                    )}
+                                </button>
+                            </form>
+
+                            {qrCodeData && (
+                                <div className="mt-8 pt-8 border-t border-gray-300 text-center">
+                                    <h3 className="text-xl font-bold mb-4">Product QR Code Generated</h3>
+                                    <div id="qr-code-container" className="flex justify-center mb-4"></div>
+                                    <button
+                                        onClick={downloadQRCode}
+                                        className="btn-secondary text-white px-6 py-3 rounded-lg"
+                                    >
+                                        <i className="fas fa-download mr-2"></i>
+                                        Download QR Code
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // ContactPage Component
+        function ContactPage() {
+            const [formData, setFormData] = useState({
+                name: '',
+                mobile: '',
+                email: '',
+                subject: 'General Inquiry',
+                message: ''
+            });
+            const [submitted, setSubmitted] = useState(false);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                console.log('Form submitted:', formData);
+                setSubmitted(true);
+                setTimeout(() => {
+                    setSubmitted(false);
+                    setFormData({
+                        name: '',
+                        mobile: '',
+                        email: '',
+                        subject: 'General Inquiry',
+                        message: ''
+                    });
+                }, 3000);
+            };
+
+            return (
+                <div className="pt-32 pb-20 px-4 sm:px-6 lg:px-8">
+                    <div className="max-w-7xl mx-auto">
+                        <div className="text-center mb-16">
+                            <h1 className="text-4xl md:text-5xl font-bold mb-4">
+                                Get in <span className="gradient-text">Touch</span>
+                            </h1>
+                            <p className="text-xl text-gray-600 max-w-3xl mx-auto">
+                                Have questions? Want to join VeriFreshy? We'd love to hear from you!
+                            </p>
+                        </div>
+
+                        <div className="grid md:grid-cols-2 gap-12">
+                            <div className="glass rounded-2xl p-8">
+                                <h2 className="text-2xl font-bold mb-6">Send us a message</h2>
+                                
+                                {submitted ? (
+                                    <div className="text-center py-12">
+                                        <i className="fas fa-check-circle text-green-500 text-6xl mb-4"></i>
+                                        <h3 className="text-2xl font-bold mb-2">Thank You!</h3>
+                                        <p className="text-gray-600">We'll get back to you within 24 hours.</p>
+                                    </div>
+                                ) : (
+                                    <form onSubmit={handleSubmit}>
+                                        <div className="mb-4">
+                                            <label className="block text-gray-700 font-semibold mb-2">Name *</label>
+                                            <input
+                                                type="text"
+                                                required
+                                                value={formData.name}
+                                                onChange={(e) => setFormData({...formData, name: e.target.value})}
+                                                className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 focus:outline-none"
+                                                placeholder="Your full name"
+                                            />
+                                        </div>
+
+                                        <div className="mb-4">
+                                            <label className="block text-gray-700 font-semibold mb-2">Mobile Number *</label>
+                                            <input
+                                                type="tel"
+                                                required
+                                                pattern="[0-9]{10}"
+                                                value={formData.mobile}
+                                                onChange={(e) => setFormData({...formData, mobile: e.target.value})}
+                                                className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 focus:outline-none"
+                                                placeholder="10 digit mobile number"
+                                            />
+                                        </div>
+
+                                        <div className="mb-4">
+                                            <label className="block text-gray-700 font-semibold mb-2">Email *</label>
+                                            <input
+                                                type="email"
+                                                required
+                                                value={formData.email}
+                                                onChange={(e) => setFormData({...formData, email: e.target.value})}
+                                                className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 focus:outline-none"
+                                                placeholder="your.email@example.com"
+                                            />
+                                        </div>
+
+                                        <div className="mb-4">
+                                            <label className="block text-gray-700 font-semibold mb-2">Subject *</label>
+                                            <select
+                                                value={formData.subject}
+                                                onChange={(e) => setFormData({...formData, subject: e.target.value})}
+                                                className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 focus:outline-none"
+                                            >
+                                                <option>General Inquiry</option>
+                                                <option>Partnership Opportunity</option>
+                                                <option>Technical Support</option>
+                                                <option>Product Registration</option>
+                                                <option>Other</option>
+                                            </select>
+                                        </div>
+
+                                        <div className="mb-6">
+                                            <label className="block text-gray-700 font-semibold mb-2">Message *</label>
+                                            <textarea
+                                                required
+                                                value={formData.message}
+                                                onChange={(e) => setFormData({...formData, message: e.target.value})}
+                                                rows="6"
+                                                className="w-full px-4 py-3 rounded-lg border-2 border-gray-300 focus:border-green-500 focus:outline-none"
+                                                placeholder="Tell us more about your inquiry..."
+                                            ></textarea>
+                                        </div>
+
+                                        <button
+                                            type="submit"
+                                            className="btn-primary text-white px-8 py-4 rounded-lg w-full font-semibold shadow-xl"
+                                        >
+                                            <i className="fas fa-paper-plane mr-2"></i>
+                                            Send Message
+                                        </button>
+                                    </form>
+                                )}
+                            </div>
+
+                            <div>
+                                <div className="glass rounded-2xl p-8 mb-6">
+                                    <h3 className="text-xl font-bold mb-4">Contact Information</h3>
+                                    <div className="space-y-4">
+                                        <div className="flex items-start">
+                                            <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center mr-4 flex-shrink-0">
+                                                <i className="fas fa-envelope text-white"></i>
+                                            </div>
+                                            <div>
+                                                <div className="font-semibold mb-1">Email</div>
+                                                <a href="mailto:contact@verifreshy.in" className="text-blue-600 hover:underline">
+                                                    contact@verifreshy.in
+                                                </a>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-start">
+                                            <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center mr-4 flex-shrink-0">
+                                                <i className="fas fa-phone text-white"></i>
+                                            </div>
+                                            <div>
+                                                <div className="font-semibold mb-1">Phone</div>
+                                                <p className="text-gray-600">+91 99999 99999</p>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-start">
+                                            <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center mr-4 flex-shrink-0">
+                                                <i className="fas fa-map-marker-alt text-white"></i>
+                                            </div>
+                                            <div>
+                                                <div className="font-semibold mb-1">Address</div>
+                                                <p className="text-gray-600">
+                                                    IMS Engineering College<br />
+                                                    NH-24, Adhyatmik Nagar<br />
+                                                    Ghaziabad, Uttar Pradesh<br />
+                                                    PIN: 201015
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="glass rounded-2xl p-8">
+                                    <h3 className="text-xl font-bold mb-4">Office Hours</h3>
+                                    <div className="space-y-2 text-gray-700">
+                                        <div className="flex justify-between">
+                                            <span>Monday - Friday</span>
+                                            <span className="font-semibold">9:00 AM - 6:00 PM</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span>Saturday</span>
+                                            <span className="font-semibold">10:00 AM - 4:00 PM</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span>Sunday</span>
+                                            <span className="font-semibold">Closed</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Footer Component
+        function Footer({ setCurrentPage }) {
+            return (
+                <footer className="bg-gray-900 text-white py-12 px-4 sm:px-6 lg:px-8">
+                    <div className="max-w-7xl mx-auto">
+                        <div className="grid md:grid-cols-4 gap-8 mb-8">
+                            <div>
+                                <div className="flex items-center space-x-3 mb-4">
+                                    <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-blue-500 rounded-lg flex items-center justify-center">
+                                        <i className="fas fa-leaf text-white text-2xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 className="text-2xl font-bold">VeriFreshy</h3>
+                                        <p className="text-xs text-gray-400">Fresh & Verified</p>
+                                    </div>
+                                </div>
+                                <p className="text-gray-400 text-sm">
+                                    Ensuring freshness and authenticity of products through blockchain technology.
+                                </p>
+                            </div>
+
+                            <div>
+                                <h4 className="font-bold mb-4">Quick Links</h4>
+                                <div className="space-y-2">
+                                    {['home', 'scan', 'dashboard', 'contact'].map(page => (
+                                        <button
+                                            key={page}
+                                            onClick={() => setCurrentPage(page)}
+                                            className="block text-gray-400 hover:text-white transition-colors capitalize"
+                                        >
+                                            {page === 'scan' ? 'Verify Product' : page}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <h4 className="font-bold mb-4">Address</h4>
+                                <div className="text-gray-400 text-sm space-y-1">
+                                    <p>IMS Engineering College</p>
+                                    <p>NH-24, Adhyatmik Nagar</p>
+                                    <p>Ghaziabad, UP - 201015</p>
+                                    <p className="mt-3">
+                                        <i className="fas fa-envelope mr-2"></i>
+                                        contact@verifreshy.in
+                                    </p>
+                                    <p>
+                                        <i className="fas fa-phone mr-2"></i>
+                                        +91 7310698091
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h4 className="font-bold mb-4">Connect</h4>
+                                <div className="flex space-x-4 mb-4">
+                                    <a href="#" className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center hover:bg-green-500 transition-colors">
+                                        <i className="fab fa-twitter"></i>
+                                    </a>
+                                    <a href="#" className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center hover:bg-blue-500 transition-colors">
+                                        <i className="fab fa-linkedin"></i>
+                                    </a>
+                                    <a href="#" className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center hover:bg-purple-500 transition-colors">
+                                        <i className="fab fa-instagram"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="border-t border-gray-800 pt-8 text-center text-gray-400 text-sm">
+                            <p>&copy; 2024 VeriFreshy. All rights reserved. Built with blockchain technology.</p>
+                        </div>
+                    </div>
+                </footer>
+            );
+        }
+
+        // Render App
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
